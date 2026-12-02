@@ -267,25 +267,31 @@ app.get('/api/admin/users', guard('admin'), wrap(async (req, res) => {
   res.json(await User.find({ role }).select('-password').sort('-createdAt'));
 }));
 app.get('/api/admin/crops', guard('admin'), wrap(async (req, res) => res.json(await Crop.find().sort('name'))));
-app.post('/api/admin/crops', guard('admin'), wrap(async (req, res) => {
+app.post('/api/admin/crops', guard('admin'), productUpload.single('image'), wrap(async (req, res) => {
   const name = String(req.body.name || '').trim();
-  const soilTypes = [...new Set((req.body.soilTypes || []).map((x) => String(x).trim()).filter(Boolean))];
-  const seasons = [...new Set((req.body.seasons || []).map((x) => String(x).trim()).filter(Boolean))];
+  const soilTypes = [...new Set([].concat(req.body.soilTypes || []).map((x) => String(x).trim()).filter(Boolean))];
+  const seasons = [...new Set([].concat(req.body.seasons || []).map((x) => String(x).trim()).filter(Boolean))];
   if (!name || !soilTypes.length || !seasons.length) throw fail(400, 'Enter a crop name and select at least one soil type and season');
-  res.status(201).json(await Crop.create({ name, soilTypes, seasons, description: String(req.body.description || '').trim() }));
+  res.status(201).json(await Crop.create({ name, soilTypes, seasons, description: String(req.body.description || '').trim(), imageUrl: req.file ? `/uploads/${req.file.filename}` : '' }));
 }));
-app.put('/api/admin/crops/:id', guard('admin'), wrap(async (req, res) => {
+app.put('/api/admin/crops/:id', guard('admin'), productUpload.single('image'), wrap(async (req, res) => {
   const name = String(req.body.name || '').trim();
-  const soilTypes = [...new Set((req.body.soilTypes || []).map((x) => String(x).trim()).filter(Boolean))];
-  const seasons = [...new Set((req.body.seasons || []).map((x) => String(x).trim()).filter(Boolean))];
+  const soilTypes = [...new Set([].concat(req.body.soilTypes || []).map((x) => String(x).trim()).filter(Boolean))];
+  const seasons = [...new Set([].concat(req.body.seasons || []).map((x) => String(x).trim()).filter(Boolean))];
   if (!name || !soilTypes.length || !seasons.length) throw fail(400, 'Enter a crop name and select at least one soil type and season');
-  const crop = await Crop.findByIdAndUpdate(req.params.id, { name, soilTypes, seasons, description: String(req.body.description || '').trim() }, { new: true, runValidators: true });
+  const crop = await Crop.findById(req.params.id);
   if (!crop) throw fail(404, 'Crop not found');
+  const previousImage = crop.imageUrl;
+  Object.assign(crop, { name, soilTypes, seasons, description: String(req.body.description || '').trim() });
+  if (req.file) crop.imageUrl = `/uploads/${req.file.filename}`;
+  await crop.save();
+  if (req.file) removeUpload(previousImage);
   res.json(crop);
 }));
 app.delete('/api/admin/crops/:id', guard('admin'), wrap(async (req, res) => {
   const crop = await Crop.findByIdAndDelete(req.params.id);
   if (!crop) throw fail(404, 'Crop not found');
+  removeUpload(crop.imageUrl);
   res.json({ ok: true });
 }));
 const schemeBody = (body) => {
@@ -300,15 +306,21 @@ const schemeBody = (body) => {
   return { title, category, details, eligibility, deadline, applicationUrl };
 };
 app.get('/api/admin/schemes', guard('admin'), wrap(async (req, res) => res.json(await Scheme.find().sort('deadline'))));
-app.post('/api/admin/schemes', guard('admin'), wrap(async (req, res) => res.status(201).json(await Scheme.create(schemeBody(req.body)))));
-app.put('/api/admin/schemes/:id', guard('admin'), wrap(async (req, res) => {
-  const scheme = await Scheme.findByIdAndUpdate(req.params.id, schemeBody(req.body), { new: true, runValidators: true });
+app.post('/api/admin/schemes', guard('admin'), productUpload.single('image'), wrap(async (req, res) => res.status(201).json(await Scheme.create({ ...schemeBody(req.body), imageUrl: req.file ? `/uploads/${req.file.filename}` : '' }))));
+app.put('/api/admin/schemes/:id', guard('admin'), productUpload.single('image'), wrap(async (req, res) => {
+  const scheme = await Scheme.findById(req.params.id);
   if (!scheme) throw fail(404, 'Scheme not found');
+  const previousImage = scheme.imageUrl;
+  Object.assign(scheme, schemeBody(req.body));
+  if (req.file) scheme.imageUrl = `/uploads/${req.file.filename}`;
+  await scheme.save();
+  if (req.file) removeUpload(previousImage);
   res.json(scheme);
 }));
 app.delete('/api/admin/schemes/:id', guard('admin'), wrap(async (req, res) => {
   const scheme = await Scheme.findByIdAndDelete(req.params.id);
   if (!scheme) throw fail(404, 'Scheme not found');
+  removeUpload(scheme.imageUrl);
   res.json({ ok: true });
 }));
 app.patch('/api/admin/users/:id/status', guard('admin'), wrap(async (req, res) => {

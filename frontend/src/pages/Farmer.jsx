@@ -24,7 +24,7 @@ function CropAdvisor() {
       </div>
       <Msg m={m} />
       {!results ? <p>Loading recommended crops…</p> : results.length === 0 ? <p className="muted">No crops match these filters yet. Ask your admin to add suitable crops.</p> : <div className="products">
-        {results.map((crop) => <article key={crop._id} className="product"><h2>{crop.name}</h2><p><strong>Suitable soil:</strong> {crop.soilTypes.join(', ')}</p><p><strong>Season:</strong> {crop.seasons.join(', ')}</p>{crop.description && <p className="muted">{crop.description}</p>}</article>)}
+        {results.map((crop) => <article key={crop._id} className="product">{crop.imageUrl && <img className="crop-card-image" src={crop.imageUrl} alt={crop.name} />}<h2>{crop.name}</h2><p><strong>Suitable soil:</strong> {crop.soilTypes.join(', ')}</p><p><strong>Season:</strong> {crop.seasons.join(', ')}</p>{crop.description && <p className="muted">{crop.description}</p>}</article>)}
       </div>}
     </div>
   );
@@ -201,6 +201,7 @@ function Schemes() {
         const deadline = new Date(scheme.deadline);
         const open = deadline >= new Date(new Date().setHours(0, 0, 0, 0));
         return <article className="product scheme-card" key={scheme._id}>
+          {scheme.imageUrl && <img className="scheme-card-image" src={scheme.imageUrl} alt={scheme.title} />}
           <p className="scheme-category">{scheme.category}</p>
           <h2>{scheme.title}</h2>
           <p>{scheme.details}</p>

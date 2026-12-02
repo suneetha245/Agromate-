@@ -80,13 +80,18 @@ input[type=file]{border:0;padding:0;margin:.5rem 0}
 .buy{display:flex;gap:.5rem;align-items:center}.buy input{width:4.5rem}
 .total{font:800 1.3rem Bitter,serif;text-align:right}
 .order{border-bottom:1px solid var(--line);padding:.6rem 0}.order p{margin:.2rem 0}
-.stats{display:flex;gap:2rem;flex-wrap:wrap;margin:0 0 1.2rem}.stats b{font:800 1.8rem Bitter,serif;margin-right:.3rem}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:1rem 0 1.5rem}.stats span{display:flex;flex-direction:column;gap:.25rem;padding:1rem 1.2rem;background:var(--leaf);border:1px solid var(--leaf);border-radius:10px;color:#fff;font-weight:700;box-shadow:0 2px 8px rgba(20,52,43,.05)}.stats b{font:800 2rem Bitter,serif;color:#fff}
+.admin-layout>.tabs:first-of-type button{font-size:1.2rem;font-weight:800;padding:.85rem 1.3rem}
+.admin-layout>.tabs+.tabs{gap:.8rem;border:0;margin:0 0 1rem;overflow:visible}
+.admin-layout>.tabs+.tabs button{flex:0 1 220px;padding:.8rem 1.1rem;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--paddy);font-weight:800;text-align:center;margin:0}
+.admin-layout>.tabs+.tabs button.on{border-color:var(--leaf);background:var(--leaf);color:#fff}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:.6rem;border-bottom:1px solid var(--line);font-size:.93rem}
 .pill{padding:.15rem .6rem;border-radius:99px;font-size:.82rem;font-weight:700}.pill.ok{background:#e3f1e2;color:#1d4d27}.pill.off{background:#fbe9e4;color:#7d2a19}
 .customer-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:1.5rem;width:calc(100vw - 2 * clamp(1rem,4vw,2rem));min-height:calc(100vh - 3rem);margin:0 calc(-1 * clamp(1rem,4vw,2rem)) -4rem}
 .farmer-layout{display:grid;grid-template-columns:250px minmax(0,1fr)}
-body:has(.customer-layout, .farmer-layout) main{max-width:none;margin:0;padding:0}
+body:has(.customer-layout, .farmer-layout, .admin-layout) main{max-width:none;margin:0;padding:0}
 .customer-layout,.farmer-layout{width:100vw;height:calc(100vh - 50px);height:calc(100svh - 50px);min-height:0;margin:0;gap:0}
+.admin-layout{width:100vw;min-height:calc(100vh - 50px);min-height:calc(100svh - 50px);margin:0;padding:1.5rem clamp(1rem,3vw,2.5rem)}
 .customer-sidebar{display:flex;flex-direction:column;align-self:stretch;padding:1.25rem .8rem;background:var(--paddy);border-radius:0;color:#fff}
 .customer-sidebar-title{font:800 1.35rem Bitter,Georgia,serif;margin:.2rem .7rem 1.4rem}
 .customer-sidebar-nav{display:grid;gap:.4rem}
@@ -113,11 +118,16 @@ body:has(.customer-layout, .farmer-layout) main{max-width:none;margin:0;padding:
 .choice-field legend{padding:0 .3rem;font-weight:700}
 .choice-field label{display:flex;align-items:center;gap:.3rem;font-size:.92rem}
 .choice-field input{width:auto;margin:0}
+.crop-image-preview{display:block;width:100%;max-width:360px;height:180px;object-fit:cover;border-radius:6px;margin:-.2rem 0 1rem}
+.crop-list-thumb{width:72px;height:64px;object-fit:cover;border-radius:6px;flex:none}
+.crop-card-image{display:block;width:calc(100% + 2rem);height:180px;object-fit:cover;margin:-1rem -1rem 1rem;border-radius:8px 8px 0 0}
+.scheme-image-preview{display:block;width:100%;max-width:360px;height:180px;object-fit:cover;border-radius:6px;margin:-.2rem 0 1rem}
 .scheme-filters{display:grid;grid-template-columns:repeat(2,minmax(180px,280px));gap:1rem;align-items:end;margin-bottom:1.2rem;padding:1rem;background:#fff;border:1px solid var(--line);border-radius:8px}
 .scheme-filters .field{margin:0}
 .scheme-category{display:inline-block;padding:.15rem .6rem;border-radius:99px;background:#e3f1e2;color:#1d4d27;font-size:.82rem;font-weight:700}
 .scheme-card h2{margin-top:.2rem}
 .scheme-card .btn{margin-top:.3rem}
+.scheme-card-image{display:block;width:calc(100% + 2rem);height:180px;object-fit:cover;margin:-1rem -1rem 1rem;border-radius:8px 8px 0 0}
 .weather-section .scheme-filters{grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) auto}
 .weather-section .scheme-filters .btn{white-space:nowrap}
 .weather-card{max-width:760px;padding:1.5rem;background:linear-gradient(135deg,#14342b,#2f6b3f);border-radius:12px;color:#fff}
@@ -129,5 +139,5 @@ body:has(.customer-layout, .farmer-layout) main{max-width:none;margin:0;padding:
 .weather-stats strong{display:block;font-size:1.1rem}
 .weather-attribution{margin:.7rem 0 0;font-size:.82rem}
 .weather-attribution a{color:#fff}
-@media(max-width:760px){.customer-layout,.farmer-layout{grid-template-columns:1fr;height:auto;min-height:calc(100svh - 50px);gap:0}.customer-sidebar,.farmer-sidebar{padding:.8rem}.customer-sidebar-title,.farmer-sidebar-title{margin:.2rem .4rem .7rem}.customer-sidebar-nav,.farmer-sidebar-nav{display:flex;overflow-x:auto}.customer-sidebar-nav button,.farmer-sidebar-nav button{width:auto;min-width:max-content}.customer-logout,.farmer-logout{margin-top:.5rem;border-top:0;border-radius:6px;padding:.65rem .8rem}.customer-content,.farmer-content{overflow:visible}.admin-crops{grid-template-columns:1fr}.crop-filters,.scheme-filters{grid-template-columns:1fr 1fr;gap:.65rem;padding:.8rem}.weather-section .scheme-filters{grid-template-columns:1fr}.weather-card{padding:1.1rem}}
+@media(max-width:760px){.customer-layout,.farmer-layout{grid-template-columns:1fr;height:auto;min-height:calc(100svh - 50px);gap:0}.customer-sidebar,.farmer-sidebar{padding:.8rem}.customer-sidebar-title,.farmer-sidebar-title{margin:.2rem .4rem .7rem}.customer-sidebar-nav,.farmer-sidebar-nav{display:flex;overflow-x:auto}.customer-sidebar-nav button,.farmer-sidebar-nav button{width:auto;min-width:max-content}.customer-logout,.farmer-logout{margin-top:.5rem;border-top:0;border-radius:6px;padding:.65rem .8rem}.customer-content,.farmer-content{overflow:visible}.admin-crops{grid-template-columns:1fr}.crop-filters,.scheme-filters{grid-template-columns:1fr 1fr;gap:.65rem;padding:.8rem}.weather-section .scheme-filters{grid-template-columns:1fr}.weather-card{padding:1.1rem}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}.stats span{padding:.8rem}.stats b{font-size:1.6rem}}
 @media(max-width:760px){.two{grid-template-columns:1fr}.roles li{flex-direction:column;align-items:flex-start}.grid2{grid-template-columns:1fr}.login-page{grid-template-columns:1fr;min-height:100vh;min-height:100svh}.login-photo{min-height:0;height:30vh;max-height:320px}.login-side{padding:1.5rem clamp(1.25rem,7vw,3rem) 2.5rem}.login-form h1{font-size:2rem}.login-form .field{margin-bottom:.65rem}}

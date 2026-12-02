@@ -44,6 +44,7 @@ exports.Crop = model('Crop', new Schema({
   soilTypes: { type: [String], required: true },
   seasons: { type: [String], required: true },
   description: { type: String, default: '' },
+  imageUrl: String,
 }, { timestamps: true }));
 
 exports.Scheme = model('Scheme', new Schema({
@@ -53,6 +54,7 @@ exports.Scheme = model('Scheme', new Schema({
   eligibility: { type: String, default: '' },
   deadline: { type: Date, required: true },
   applicationUrl: { type: String, required: true, trim: true },
+  imageUrl: String,
 }, { timestamps: true }));
 
 exports.Detection = model('Detection', new Schema({
