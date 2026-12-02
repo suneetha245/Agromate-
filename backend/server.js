@@ -65,9 +65,11 @@ app.post('/api/auth/register', wrap(async (req, res) => {
 }));
 
 app.post('/api/auth/login', wrap(async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, role } = req.body;
   const user = await User.findOne({ email: (email || '').toLowerCase() });
-  if (!user || !(await bcrypt.compare(password || '', user.password))) throw fail(401, 'Incorrect email or password');
+  if (!user) throw fail(401, 'Email not found. Check the address or create an account.');
+  if (!(await bcrypt.compare(password || '', user.password))) throw fail(401, 'Incorrect password. Please try again.');
+  if (role && user.role !== role) throw fail(403, `This account is registered as a ${user.role}. Choose the ${user.role} login instead.`);
   if (!user.active) throw fail(403, 'Your account has been deactivated by an admin');
   res.json({ token: sign(user), user: publicUser(user) });
 }));
@@ -197,6 +199,15 @@ app.get('/api/farmer/orders', guard('farmer'), wrap(async (req, res) => {
 }));
 
 // ---------- customer: browse, cart, orders ----------
+app.get('/api/public/products', wrap(async (req, res) => {
+  const activeFarmers = await User.find({ role: 'farmer', active: true }).select('_id');
+  const filter = { stock: { $gt: 0 }, farmer: { $in: activeFarmers.map((f) => f._id) } };
+  if (req.query.category) filter.category = req.query.category;
+  if (req.query.search) filter.name = new RegExp(req.query.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  const products = await Product.find(filter)
+    .populate('farmer', 'name location').sort('-createdAt').limit(24);
+  res.json(products);
+}));
 app.get('/api/products', guard('customer'), wrap(async (req, res) => {
   const activeFarmers = await User.find({ role: 'farmer', active: true }).select('_id');
   const q = { stock: { $gt: 0 }, farmer: { $in: activeFarmers.map((f) => f._id) } };

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, getToken, setToken } from './api.js';
-import { Home, Login } from './pages/Public.jsx';
+import { Home, Login, Marketplace } from './pages/Public.jsx';
 import Farmer from './pages/Farmer.jsx';
 import Customer from './pages/Customer.jsx';
 import Admin from './pages/Admin.jsx';
@@ -32,23 +32,46 @@ function Protected({ role, children }) {
 function Header() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
+  const location = useLocation();
   return (
     <header className="top">
       <Link to="/" className="brand">AgroMate</Link>
       <nav>
+        {location.pathname === '/' && <a className="header-features" href="#home-features">Features</a>}
         {user ? (
           <>
-            <Link to={`/${user.role}`}>{user.name} ({user.role})</Link>
+            <Link className={['farmer', 'customer'].includes(user.role) ? `${user.role}-header-user` : ''} to={`/${user.role}`}>{user.name} ({user.role})</Link>
             {!['customer', 'farmer'].includes(user.role) && <button className="ghost" onClick={() => { logout(); nav('/'); }}>Log out</button>}
           </>
         ) : (
           <>
-            <Link to="/login">Log in</Link>
+            <Link to="/login" className="header-login">Log in</Link>
             <Link to="/register" className="btn small">Create account</Link>
           </>
         )}
       </nav>
     </header>
+  );
+}
+
+function HomeFooter() {
+  const location = useLocation();
+  if (location.pathname !== '/') return null;
+  return (
+    <footer className="site-footer">
+      <div className="footer-grid">
+        <div className="footer-about">
+          <Link to="/" className="footer-brand">AgroMate</Link>
+          <p>Bringing farmers, customers, and smarter agricultural tools together.</p>
+        </div>
+        <div><h2>Explore</h2><a href="/#home">About AgroMate</a><a href="/#home-features">Our Features</a></div>
+        <div><h2>Information</h2><a href="#footer-contact">Contact Us</a><a href="#footer-privacy">Privacy Policy</a><a href="#footer-terms">Terms and Conditions</a></div>
+        <div><h2>Social Media</h2><a href="#footer-social">Instagram</a><a href="#footer-social">Facebook</a><a href="#footer-social">YouTube</a></div>
+      </div>
+      <p className="footer-placeholder" id="footer-contact">Contact information, privacy and terms pages, and social profile links will be added here.</p>
+      <span id="footer-privacy" /><span id="footer-terms" /><span id="footer-social" />
+      <p className="footer-copyright">© {new Date().getFullYear()} AgroMate</p>
+    </footer>
   );
 }
 
@@ -60,6 +83,7 @@ export default function App() {
         <main>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/marketplace" element={<Marketplace />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Navigate to="/login?mode=register" replace />} />
             <Route path="/farmer" element={<Protected role="farmer"><Farmer /></Protected>} />
@@ -68,6 +92,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
+        <HomeFooter />
       </AuthProvider>
     </BrowserRouter>
   );

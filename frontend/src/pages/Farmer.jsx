@@ -102,6 +102,7 @@ function Products() {
   const [imagePreview, setImagePreview] = useState('');
   const [editing, setEditing] = useState(null);
   const [m, setM] = useMsg();
+  const [nameError, setNameError] = useState('');
   const load = () => api('/farmer/products').then(setList).catch((e) => setM(e.message));
   useEffect(() => { load(); }, []);
   useEffect(() => {
@@ -110,15 +111,22 @@ function Products() {
     setImagePreview(url);
     return () => URL.revokeObjectURL(url);
   }, [image, currentImage]);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const set = (k) => (e) => {
+    setF({ ...f, [k]: e.target.value });
+    if (k === 'name') setNameError('');
+  };
   const submit = async (e) => {
     e.preventDefault(); setM('');
+    const productName = f.name.trim();
+    if (!productName) { setNameError('Enter a product name.'); return; }
+    if (!/^[\p{L}_ ]+$/u.test(productName)) { setNameError('Use letters, spaces, and underscores only.'); return; }
+    setNameError('');
     try {
       const form = new FormData();
       Object.entries(f).forEach(([key, value]) => form.append(key, value));
       if (image) form.append('image', image);
       await api(editing ? `/farmer/products/${editing}` : '/farmer/products', { method: editing ? 'PUT' : 'POST', form });
-      setM(editing ? 'Product updated' : 'Product listed for customers', 'ok'); setF(blank); setImage(null); setCurrentImage(''); setEditing(null); load();
+      setM(editing ? 'Product updated' : 'Product listed for customers', 'ok'); setF(blank); setImage(null); setCurrentImage(''); setEditing(null); setNameError(''); load();
     } catch (err) { setM(err.message); }
   };
   const del = async (p) => {
@@ -129,7 +137,7 @@ function Products() {
     <div className="two">
       <form className="panel" onSubmit={submit}>
         <h2>{editing ? 'Edit product' : 'List a product for sale'}</h2>
-        <Field label="Product name" required value={f.name} onChange={set('name')} />
+        <label className="field"><span>Product name</span><input required value={f.name} aria-invalid={!!nameError} onChange={set('name')} />{nameError && <small className="field-error">{nameError}</small>}</label>
         <label className="field"><span>Product image <small>(JPG, PNG or WebP, up to 5 MB)</small></span><input key={`${editing || 'new'}-${image?.name || 'empty'}`} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImage(e.target.files[0] || null)} /></label>
         {imagePreview && <img className="product-image-preview" src={imagePreview} alt="Product preview" />}
         <label className="field"><span>Category</span><select value={f.category} onChange={set('category')}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
@@ -141,7 +149,7 @@ function Products() {
         <label className="field"><span>Description</span><textarea rows="3" value={f.description} onChange={set('description')} /></label>
         <Msg m={m} />
         <button className="btn">{editing ? 'Save changes' : 'List product'}</button>
-        {editing && <button type="button" className="ghost" onClick={() => { setEditing(null); setF(blank); setImage(null); setCurrentImage(''); }}>Cancel</button>}
+        {editing && <button type="button" className="ghost" onClick={() => { setEditing(null); setF(blank); setImage(null); setCurrentImage(''); setNameError(''); }}>Cancel</button>}
       </form>
       <div className="panel">
         <h2>Your products</h2>
@@ -150,7 +158,7 @@ function Products() {
             {p.imageUrl && <img className="product-thumb" src={p.imageUrl} alt={p.name} />}
             <span><strong>{p.name}</strong> <span className="muted">{p.category}</span><br />{money(p.price)} / {p.unit} · {p.stock} {p.unit} left</span>
             <span className="acts">
-              <button className="ghost" onClick={() => { setEditing(p._id); setF({ name: p.name, category: p.category, price: p.price, unit: p.unit, stock: p.stock, description: p.description || '' }); setCurrentImage(p.imageUrl || ''); setImage(null); }}>Edit</button>
+              <button className="ghost" onClick={() => { setEditing(p._id); setF({ name: p.name, category: p.category, price: p.price, unit: p.unit, stock: p.stock, description: p.description || '' }); setCurrentImage(p.imageUrl || ''); setImage(null); setNameError(''); }}>Edit</button>
               <button className="ghost danger" onClick={() => del(p)}>Remove</button>
             </span>
           </div>
