@@ -26,7 +26,14 @@ const productUpload = multer({
     filename: (req, file, cb) => cb(null, `${Date.now()}-${require('crypto').randomBytes(8).toString('hex')}${({ 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' })[file.mimetype] || ''}`),
   }),
   limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype)),
+  fileFilter: (req, file, cb) => /^image\/(jpeg|png|webp)$/.test(file.mimetype)
+    ? cb(null, true)
+    : cb(new Error('Choose a JPG, PNG, or WebP image.')),
+});
+const productImageUpload = (req, res, next) => productUpload.single('image')(req, res, (error) => {
+  if (!error) return next();
+  const tooLarge = error.code === 'LIMIT_FILE_SIZE';
+  res.status(tooLarge ? 413 : 400).json({ message: tooLarge ? 'Image must be 5 MB or smaller.' : error.message || 'Could not process the image upload.' });
 });
 const verificationUpload = multer({
   storage: multer.diskStorage({
@@ -43,7 +50,9 @@ const removeUpload = (imageUrl) => {
 app.use('/uploads', express.static(uploadsDir));
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => {
   console.error(e);
-  res.status(e.status || 500).json({ message: e.message || 'Server error' });
+  const duplicateCrop = e.code === 11000 && e.keyPattern?.name;
+  const invalidData = e.name === 'ValidationError';
+  res.status(e.status || (duplicateCrop ? 409 : invalidData ? 400 : 500)).json({ message: duplicateCrop ? 'A crop with this name already exists.' : e.message || 'Server error' });
 });
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const requestedDeliveryDate = (value) => {
@@ -347,12 +356,12 @@ app.post('/api/farmer/approval', guard('farmer'), verificationUpload.single('doc
 }));
 app.get('/api/farmer/products', guard('farmer'), wrap(async (req, res) =>
   res.json(await Product.find({ farmer: req.user._id }).sort('-createdAt'))));
-app.post('/api/farmer/products', guard('farmer'), approvedFarmer, productUpload.single('image'), wrap(async (req, res) => {
+app.post('/api/farmer/products', guard('farmer'), approvedFarmer, productImageUpload, wrap(async (req, res) => {
   const b = pickProduct(req.body);
   if (!b.name || b.price === '' || b.price == null || b.stock === '' || b.stock == null) throw fail(400, 'Name, price and stock are required');
   res.status(201).json(await Product.create({ ...b, imageUrl: req.file ? `/uploads/${req.file.filename}` : '', farmer: req.user._id }));
 }));
-app.put('/api/farmer/products/:id', guard('farmer'), approvedFarmer, productUpload.single('image'), wrap(async (req, res) => {
+app.put('/api/farmer/products/:id', guard('farmer'), approvedFarmer, productImageUpload, wrap(async (req, res) => {
   const current = await Product.findOne({ _id: req.params.id, farmer: req.user._id });
   if (!current) throw fail(404, 'Product not found');
   Object.assign(current, pickProduct(req.body));
@@ -671,14 +680,14 @@ app.get('/api/admin/users', guard('admin'), wrap(async (req, res) => {
   res.json(await User.find({ role }).select('name email role phone location active createdAt farmerApprovalStatus').sort('-createdAt'));
 }));
 app.get('/api/admin/crops', guard('admin'), wrap(async (req, res) => res.json(await Crop.find().sort('name'))));
-app.post('/api/admin/crops', guard('admin'), productUpload.single('image'), wrap(async (req, res) => {
+app.post('/api/admin/crops', guard('admin'), productImageUpload, wrap(async (req, res) => {
   const name = String(req.body.name || '').trim();
   const soilTypes = [...new Set([].concat(req.body.soilTypes || []).map((x) => String(x).trim()).filter(Boolean))];
   const seasons = [...new Set([].concat(req.body.seasons || []).map((x) => String(x).trim()).filter(Boolean))];
   if (!name || !soilTypes.length || !seasons.length) throw fail(400, 'Enter a crop name and select at least one soil type and season');
   res.status(201).json(await Crop.create({ name, soilTypes, seasons, description: String(req.body.description || '').trim(), imageUrl: req.file ? `/uploads/${req.file.filename}` : '' }));
 }));
-app.put('/api/admin/crops/:id', guard('admin'), productUpload.single('image'), wrap(async (req, res) => {
+app.put('/api/admin/crops/:id', guard('admin'), productImageUpload, wrap(async (req, res) => {
   const name = String(req.body.name || '').trim();
   const soilTypes = [...new Set([].concat(req.body.soilTypes || []).map((x) => String(x).trim()).filter(Boolean))];
   const seasons = [...new Set([].concat(req.body.seasons || []).map((x) => String(x).trim()).filter(Boolean))];
@@ -710,8 +719,8 @@ const schemeBody = (body) => {
   return { title, category, details, eligibility, deadline, applicationUrl };
 };
 app.get('/api/admin/schemes', guard('admin'), wrap(async (req, res) => res.json(await Scheme.find().sort('deadline'))));
-app.post('/api/admin/schemes', guard('admin'), productUpload.single('image'), wrap(async (req, res) => res.status(201).json(await Scheme.create({ ...schemeBody(req.body), imageUrl: req.file ? `/uploads/${req.file.filename}` : '' }))));
-app.put('/api/admin/schemes/:id', guard('admin'), productUpload.single('image'), wrap(async (req, res) => {
+app.post('/api/admin/schemes', guard('admin'), productImageUpload, wrap(async (req, res) => res.status(201).json(await Scheme.create({ ...schemeBody(req.body), imageUrl: req.file ? `/uploads/${req.file.filename}` : '' }))));
+app.put('/api/admin/schemes/:id', guard('admin'), productImageUpload, wrap(async (req, res) => {
   const scheme = await Scheme.findById(req.params.id);
   if (!scheme) throw fail(404, 'Scheme not found');
   const previousImage = scheme.imageUrl;

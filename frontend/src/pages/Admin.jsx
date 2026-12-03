@@ -1,5 +1,6 @@
+
 import { useEffect, useState } from 'react';
-import { api, getToken, money, when } from '../api.js';
+import { api, API_BASE_URL, getToken, money, when } from '../api.js';
 import { Msg, Tabs, useMsg } from '../ui.jsx';
 
 const SOILS = ['Alluvial', 'Black', 'Red', 'Laterite', 'Sandy', 'Clay', 'Loamy'];
@@ -129,7 +130,9 @@ function FarmerApprovals() {
   const openDocument = async (farmer) => {
     const popup = window.open('', '_blank');
     try {
-      const response = await fetch(`/api/admin/farmer-applications/${farmer._id}/document`, { headers: { Authorization: `Bearer ${getToken()}` } });
+      const response = await fetch(`${API_BASE_URL}/admin/farmer-applications/${farmer._id}/document`, {
+        headers: { Authorization: `Bearer ${getToken()}` }
+      });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         throw new Error(error.message || 'Could not open verification document');
