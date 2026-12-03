@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api, money, when } from '../api.js';
 import { useAuth } from '../App.jsx';
 import { CATEGORIES, Field, Msg, useMsg } from '../ui.jsx';
+import Profile from './Profile.jsx';
 
 function CropAdvisor() {
   const [soil, setSoil] = useState('');
@@ -93,9 +94,13 @@ function Disease() {
   );
 }
 
-const blank = { name: '', category: 'Vegetables', price: '', unit: 'kg', stock: '', description: '' };
+const blank = { name: '', category: 'Vegetables', price: '', unit: 'kg', stock: '' };
 function Products() {
   const [list, setList] = useState([]);
+  const [approval, setApproval] = useState(null);
+  const [farmingType, setFarmingType] = useState('');
+  const [verificationDoc, setVerificationDoc] = useState(null);
+  const [submittingApplication, setSubmittingApplication] = useState(false);
   const [f, setF] = useState(blank);
   const [image, setImage] = useState(null);
   const [currentImage, setCurrentImage] = useState('');
@@ -104,7 +109,12 @@ function Products() {
   const [m, setM] = useMsg();
   const [nameError, setNameError] = useState('');
   const load = () => api('/farmer/products').then(setList).catch((e) => setM(e.message));
-  useEffect(() => { load(); }, []);
+  const loadApproval = () => api('/farmer/approval').then((data) => { setApproval(data); setFarmingType(data.farmingType || ''); }).catch((e) => setM(e.message));
+  useEffect(() => {
+    load(); loadApproval();
+    const timer = setInterval(() => api('/farmer/approval').then(setApproval).catch(() => {}), 30000);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => {
     if (!image) { setImagePreview(currentImage); return; }
     const url = URL.createObjectURL(image);
@@ -133,9 +143,30 @@ function Products() {
     if (!window.confirm(`Remove ${p.name} from sale?`)) return;
     try { await api(`/farmer/products/${p._id}`, { method: 'DELETE' }); load(); } catch (err) { setM(err.message); }
   };
+  const setAvailability = async (p, available) => {
+    setM('');
+    try {
+      await api(`/farmer/products/${p._id}/availability`, { method: 'PATCH', body: { available } });
+      setList((current) => current.map((item) => item._id === p._id ? { ...item, available } : item));
+      setM(`${p.name} marked ${available ? 'available' : 'not available'}.`, 'ok');
+    } catch (err) { setM(err.message); }
+  };
+  const submitApplication = async (e) => {
+    e.preventDefault(); setM(''); setSubmittingApplication(true);
+    try {
+      const form = new FormData();
+      form.append('farmingType', farmingType);
+      form.append('document', verificationDoc);
+      const result = await api('/farmer/approval', { method: 'POST', form });
+      setApproval({ ...approval, status: result.status, message: result.message, submitted: true });
+      setVerificationDoc(null);
+      setM('Verification submitted. You can continue using the other farmer tools while the admin reviews it.', 'ok');
+    } catch (err) { setM(err.message); }
+    finally { setSubmittingApplication(false); }
+  };
   return (
     <div className="two">
-      <form className="panel" onSubmit={submit}>
+      {approval?.status === 'approved' ? <form className="panel" onSubmit={submit}>
         <h2>{editing ? 'Edit product' : 'List a product for sale'}</h2>
         <label className="field"><span>Product name</span><input required value={f.name} aria-invalid={!!nameError} onChange={set('name')} />{nameError && <small className="field-error">{nameError}</small>}</label>
         <label className="field"><span>Product image <small>(JPG, PNG or WebP, up to 5 MB)</small></span><input key={`${editing || 'new'}-${image?.name || 'empty'}`} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImage(e.target.files[0] || null)} /></label>
@@ -146,19 +177,36 @@ function Products() {
           <Field label="Sold per" hint="(kg, dozen…)" required value={f.unit} onChange={set('unit')} />
           <Field label="Stock available" type="number" min="0" step="any" required value={f.stock} onChange={set('stock')} />
         </div>
-        <label className="field"><span>Description</span><textarea rows="3" value={f.description} onChange={set('description')} /></label>
         <Msg m={m} />
         <button className="btn">{editing ? 'Save changes' : 'List product'}</button>
         {editing && <button type="button" className="ghost" onClick={() => { setEditing(null); setF(blank); setImage(null); setCurrentImage(''); setNameError(''); }}>Cancel</button>}
-      </form>
+      </form> : approval ? <div className="panel farmer-verification-panel">
+        <h2>{approval.status === 'pending' ? 'Verification under review' : 'Get approved to sell products'}</h2>
+        {approval.status === 'pending' ? <><p>Your verification document and farming type have been submitted. You can use crop advice, disease detection, weather, and schemes while you wait.</p><p className="muted">Submitted {approval.appliedAt ? when(approval.appliedAt) : 'for review'}</p></> : <>
+          {approval.status === 'rejected' && <div className="farmer-approval-rejection"><strong>Application rejected</strong><p>{approval.message || 'Please review your documents and submit a new application.'}</p></div>}
+          <p>Before listing your first product, submit a verification document and tell us your type of farming. Admin approval is required to sell.</p>
+          <form onSubmit={submitApplication}>
+            <label className="field"><span>Type of farming</span><select required value={farmingType} onChange={(e) => setFarmingType(e.target.value)}><option value="">Select type of farming</option>{['Crop farming', 'Horticulture', 'Dairy', 'Livestock', 'Poultry', 'Fisheries', 'Mixed farming', 'Other'].map((type) => <option key={type}>{type}</option>)}</select></label>
+            <label className="field"><span>Verification document <small>(PDF, JPG, or PNG, up to 5 MB)</small></span><input type="file" required accept="application/pdf,image/jpeg,image/png" onChange={(e) => setVerificationDoc(e.target.files[0] || null)} /></label>
+            <Msg m={m} />
+            <button className="btn" disabled={submittingApplication}>{submittingApplication ? 'Submitting…' : approval.status === 'rejected' ? 'Resubmit for approval' : 'Submit for approval'}</button>
+          </form>
+        </>}
+      </div> : <div className="panel"><p>Loading farmer approval status…</p></div>}
       <div className="panel">
         <h2>Your products</h2>
         {list.length === 0 ? <p className="muted">Nothing listed yet. Add your first product on the left.</p> : list.map((p) => (
           <div key={p._id} className="row product-row">
             {p.imageUrl && <img className="product-thumb" src={p.imageUrl} alt={p.name} />}
-            <span><strong>{p.name}</strong> <span className="muted">{p.category}</span><br />{money(p.price)} / {p.unit} · {p.stock} {p.unit} left</span>
+            <span><strong>{p.name}</strong> <span className="muted">{p.category}</span><br />{money(p.price)} / {p.unit} · {p.stock} {p.unit} in stock<br /><span className={`availability-status ${p.available === false ? 'unavailable' : 'available'}`}>{p.available === false ? 'Not available' : 'Available'}</span></span>
             <span className="acts">
-              <button className="ghost" onClick={() => { setEditing(p._id); setF({ name: p.name, category: p.category, price: p.price, unit: p.unit, stock: p.stock, description: p.description || '' }); setCurrentImage(p.imageUrl || ''); setImage(null); setNameError(''); }}>Edit</button>
+              {approval?.status === 'approved' && <>
+              <span className="availability-control" role="group" aria-label={`${p.name} availability`}>
+                <button type="button" className={`availability-choice ${p.available === false ? '' : 'on'}`} aria-pressed={p.available !== false} onClick={() => setAvailability(p, true)}>Available</button>
+                <button type="button" className={`availability-choice ${p.available === false ? 'off' : ''}`} aria-pressed={p.available === false} onClick={() => setAvailability(p, false)}>Not available</button>
+              </span>
+              <button className="ghost" onClick={() => { setEditing(p._id); setF({ name: p.name, category: p.category, price: p.price, unit: p.unit, stock: p.stock }); setCurrentImage(p.imageUrl || ''); setImage(null); setNameError(''); }}>Edit</button>
+              </>}
               <button className="ghost danger" onClick={() => del(p)}>Remove</button>
             </span>
           </div>
@@ -170,20 +218,73 @@ function Products() {
 
 function Orders() {
   const [list, setList] = useState(null);
-  useEffect(() => { api('/farmer/orders').then(setList).catch(() => setList([])); }, []);
+  const [updating, setUpdating] = useState('');
+  const [rejecting, setRejecting] = useState('');
+  const [m, setM] = useMsg();
+  const stages = [['received', 'Order received'], ['packed', 'Packed'], ['on_the_way', 'On the way'], ['delivered', 'Order delivered']];
+  const load = () => api('/farmer/orders').then(setList).catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  const updateDelivery = async (order, item, status) => {
+    const key = `${order._id}:${item.product}`;
+    setUpdating(key); setM('');
+    try {
+      await api(`/farmer/orders/${order._id}/items/${item.product}/delivery`, { method: 'PATCH', body: { status } });
+      setList((current) => current.map((entry) => entry._id !== order._id ? entry : {
+        ...entry,
+        items: entry.items.map((line) => String(line.product) === String(item.product) ? { ...line, deliveryStatus: status } : line),
+      }));
+    } catch (err) { setM(err.message); }
+    finally { setUpdating(''); }
+  };
+  const rejectOrder = async (order) => {
+    if (!window.confirm('Reject the products in this order? The customer will be notified.')) return;
+    setRejecting(order._id); setM('');
+    try { await api(`/farmer/orders/${order._id}/reject`, { method: 'PATCH' }); await load(); }
+    catch (err) { setM(err.message); }
+    finally { setRejecting(''); }
+  };
   if (!list) return <p>Loading…</p>;
   return (
     <div className="panel">
       <h2>Orders for your products</h2>
+      <Msg m={m} />
       {list.length === 0 ? <p className="muted">No orders yet. They show up here when customers buy your products.</p> : list.map((o) => (
         <div key={o._id} className="order">
-          <p className="row"><strong>{o.customer?.name || 'Customer'} {o.customer?.phone && `· ${o.customer.phone}`}</strong><span className="muted">{when(o.createdAt)}</span></p>
+          <div className="farmer-order-heading"><div>
+            <p className="row"><strong>{o.customer?.name || 'Customer'} {o.customer?.phone && `· ${o.customer.phone}`}</strong><span className="muted">{when(o.createdAt)}</span></p>
+            <p className="muted">{o.paymentMethod === 'cod' ? 'Cash on delivery · Collect payment after delivery' : o.paymentStatus === 'review' ? 'Payment is under admin review' : 'Paid through Razorpay'}</p>
+            {o.requestedDeliveryDate && <p className="muted">Customer requested delivery by {new Date(o.requestedDeliveryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>}
+          </div>
+          <button className="ghost danger" type="button" onClick={() => rejectOrder(o)} disabled={rejecting === o._id || o.items.some((item) => item.deliveryStatus === 'rejected' || item.deliveryStatus === 'delivered')}>{rejecting === o._id ? 'Rejecting…' : 'Reject order'}</button></div>
           <p className="muted">Deliver to: {o.address}</p>
-          {o.items.map((i, k) => <p key={k}>{i.qty} {i.unit} {i.name} · {money(i.price * i.qty)}</p>)}
+          {!o.hasPaymentAccount && <p className="payout-details-warning" role="status">Add your bank account details in Profile so the admin can pay your order earnings.</p>}
+          {o.items.map((i, k) => <div className="farmer-delivery-item" key={k}>
+            <p>{i.qty} {i.unit} {i.name} · {money(i.price * i.qty)}</p>
+            <div className="delivery-stage-buttons" aria-label={`Delivery status for ${i.name}`}>
+              {stages.map(([status, label]) => <button key={status} type="button" className={`delivery-stage-button ${i.deliveryStatus === status ? 'active' : ''}`} disabled={i.deliveryStatus === 'rejected' || updating === `${o._id}:${i.product}`} onClick={() => updateDelivery(o, i, status)}>{label}</button>)}
+            </div>
+          </div>)}
+          {o.payout && <p className="muted">Your payout {money(o.payout.amount)} · {o.payout.status === 'distributed' ? `Distributed (${o.payout.reference})` : 'Awaiting admin distribution'}</p>}
         </div>
       ))}
     </div>
   );
+}
+
+function Enquiries() {
+  const [list, setList] = useState(null);
+  useEffect(() => { api('/farmer/enquiries').then(setList).catch(() => setList([])); }, []);
+  if (!list) return <p>Loading…</p>;
+  return <div className="panel">
+    <h2>Customer enquiries</h2>
+    {list.length === 0 ? <p className="muted">No enquiries yet. Customers can contact you from your product listings.</p> : list.map((item) => (
+      <article className="order" key={item._id}>
+        <p className="row"><strong>{item.customer?.name || 'Customer'} · {item.product?.name || 'Product'}</strong><span className="muted">{when(item.createdAt)}</span></p>
+        <p>{item.message}</p>
+        <p className="muted">{item.customer?.phone && <><a href={`tel:${item.customer.phone}`}>{item.customer.phone}</a> · </>}{item.customer?.location || ''}</p>
+      </article>
+    ))}
+  </div>;
 }
 
 function Schemes() {
@@ -276,6 +377,22 @@ function Weather() {
   </div>;
 }
 
+function FarmerApprovalNotice() {
+  const [approval, setApproval] = useState(null);
+  useEffect(() => {
+    const refresh = () => api('/farmer/approval').then(setApproval).catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => clearInterval(timer);
+  }, []);
+  if (!approval) return null;
+  const status = approval.status || 'not_submitted';
+  if (status === 'approved') return <aside className="farmer-approval-notice approved" role="status" aria-live="polite"><strong>Farmer account approved</strong><span>You can now list products in the marketplace.</span></aside>;
+  if (status === 'pending') return <aside className="farmer-approval-notice pending" role="status" aria-live="polite"><strong>Verification in review</strong><span>Your farming tools remain available while the admin reviews your application.</span></aside>;
+  if (status === 'rejected') return <aside className="farmer-approval-notice rejected" role="status" aria-live="polite"><strong>Farmer application rejected</strong><span>{approval.message || 'Open My products to review and resubmit your verification.'}</span></aside>;
+  return <aside className="farmer-approval-notice pending" role="status"><strong>Product sales need admin approval</strong><span>Submit your farming type and verification document from My products. Other farmer tools are available now.</span></aside>;
+}
+
 export default function Farmer() {
   const [tab, setTab] = useState('crops');
   const { logout } = useAuth();
@@ -285,20 +402,23 @@ export default function Farmer() {
       <aside className="farmer-sidebar" aria-label="Farmer navigation">
         <p className="farmer-sidebar-title">Farmer workspace</p>
         <nav className="farmer-sidebar-nav" aria-label="Workspace sections">
-          {[[ 'crops', 'Crop advisor'], ['disease', 'Disease check'], ['products', 'My products'], ['orders', 'Orders'], ['schemes', 'Schemes'], ['weather', 'Weather']].map(([key, label]) =>
+          {[[ 'crops', 'Crop advisor'], ['disease', 'Disease check'], ['products', 'My products'], ['orders', 'Orders'], ['enquiries', 'Enquiries'], ['schemes', 'Schemes'], ['weather', 'Weather'], ['profile', 'Profile']].map(([key, label]) =>
             <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
           )}
         </nav>
         <button className="farmer-logout" onClick={() => { logout(); nav('/'); }}>Log out</button>
       </aside>
       <div className="farmer-content">
-        <h1>{({ crops: 'Crop advisor', disease: 'Disease check', products: 'My products', orders: 'Orders', schemes: 'Government schemes', weather: 'Weather' })[tab]}</h1>
+        <h1>{({ crops: 'Crop advisor', disease: 'Disease check', products: 'My products', orders: 'Orders', enquiries: 'Customer enquiries', schemes: 'Government schemes', weather: 'Weather', profile: 'Profile' })[tab]}</h1>
+      <FarmerApprovalNotice />
       {tab === 'crops' && <CropAdvisor />}
       {tab === 'disease' && <Disease />}
       {tab === 'products' && <Products />}
       {tab === 'orders' && <Orders />}
+      {tab === 'enquiries' && <Enquiries />}
       {tab === 'schemes' && <Schemes />}
       {tab === 'weather' && <Weather />}
+      {tab === 'profile' && <Profile />}
       </div>
     </section>
   );

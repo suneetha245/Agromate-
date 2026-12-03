@@ -78,11 +78,11 @@ export function Marketplace() {
       {products.map((product) => <article className="product" key={product._id}>
         {product.imageUrl && <img className="product-card-image" src={product.imageUrl} alt={product.name} />}
         <h2>{product.name}</h2>
-        <p className="muted">{product.category} · by {product.farmer?.name}{product.farmer?.location && `, ${product.farmer.location}`}</p>
-        {product.description && <p>{product.description}</p>}
+        <p className="muted">{product.category}</p>
+        <p className="muted">Farmer: {product.farmer?.name || '—'}{product.farmer?.location && <> · {product.farmer.location}</>}</p>
         <p className="price">{money(product.price)} <small>/ {product.unit}</small></p>
-        <p className="muted">{product.stock} {product.unit} available</p>
-        <Link className="btn" to="/login?role=customer">Log in to buy</Link>
+        <p className="muted">{product.stock} {product.unit} in stock · <strong className={`availability-status ${product.available === false ? 'unavailable' : 'available'}`}>{product.available === false ? 'Not available' : 'Available'}</strong></p>
+        <Link className="btn" to="/login?role=customer">{product.available === false ? 'Log in to enquire' : 'Log in to enquire or buy'}</Link>
       </article>)}
     </div>}
   </section>;
@@ -108,6 +108,18 @@ export function Login() {
   if (user) return <Navigate to={`/${user.role}`} replace />;
   const submit = async (e) => {
     e.preventDefault(); setM('');
+    if (mode === 'forgot') {
+      const email = f.email.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setM('Please enter a valid email address.'); return; }
+      setBusy(true);
+      try {
+        const result = await api('/auth/forgot-password', { method: 'POST', body: { email } });
+        setM(result.message, 'ok');
+        nav(`/reset-password?email=${encodeURIComponent(email)}`);
+      } catch (err) { setM(err.message); }
+      finally { setBusy(false); }
+      return;
+    }
     if (mode === 'register') {
       const errors = {};
       if (!f.name.trim()) errors.name = 'Enter your full name.';
@@ -147,32 +159,67 @@ export function Login() {
       </div>
       <div className="login-side">
         <form className={`login-form ${mode === 'register' ? 'register-mode' : ''}`} onSubmit={submit} noValidate>
-          <h1>{mode === 'register' ? 'Create your account' : role === 'admin' ? 'Admin sign in' : `Log in as a ${role}`}</h1>
-          {role !== 'admin' && <div className="seg login-role-toggle" role="group" aria-label="Login as">
+          <h1>{mode === 'register' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : role === 'admin' ? 'Admin sign in' : `Log in as a ${role}`}</h1>
+          {mode !== 'forgot' && role !== 'admin' && <div className="seg login-role-toggle" role="group" aria-label="Login as">
             {['farmer', 'customer'].map((r) => <button type="button" key={r} aria-pressed={role === r} className={role === r ? 'on' : ''} onClick={() => { setRole(r); setQ({ role: r }); setM(''); setFieldErrors({}); }}>{r === 'farmer' ? 'Farmer' : 'Customer'}</button>)}
           </div>}
           {mode === 'register' && <label className="field"><span>Full name</span><input required value={f.name} aria-invalid={!!fieldErrors.name} onChange={(e) => updateField('name', e.target.value)} />{fieldErrors.name && <small className="field-error">{fieldErrors.name}</small>}</label>}
           <label className="field"><span>Email</span><input type="email" required value={f.email} aria-invalid={!!fieldErrors.email} onChange={(e) => updateField('email', e.target.value)} />{mode === 'register' && fieldErrors.email && <small className="field-error">{fieldErrors.email}</small>}</label>
-          <label className="field password-field"><span>Password{mode === 'register' && <small> (6+ characters)</small>}</span><div className="password-control"><input type={showPassword ? 'text' : 'password'} minLength={mode === 'register' ? 6 : undefined} required value={f.password} aria-invalid={!!fieldErrors.password} onChange={(e) => updateField('password', e.target.value)} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button></div>{mode === 'register' && fieldErrors.password && <small className="field-error">{fieldErrors.password}</small>}</label>
+          {mode !== 'forgot' && <label className="field password-field"><span>Password{mode === 'register' && <small> (6+ characters)</small>}</span><div className="password-control"><input type={showPassword ? 'text' : 'password'} minLength={mode === 'register' ? 6 : undefined} required value={f.password} aria-invalid={!!fieldErrors.password} onChange={(e) => updateField('password', e.target.value)} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button></div>{mode === 'register' && fieldErrors.password && <small className="field-error">{fieldErrors.password}</small>}</label>}
           {mode === 'register' && <>
             <label className="field"><span>Phone</span><input type="tel" required value={f.phone} aria-invalid={!!fieldErrors.phone} onChange={(e) => updateField('phone', e.target.value)} />{fieldErrors.phone && <small className="field-error">{fieldErrors.phone}</small>}</label>
             <label className="field"><span>{role === 'farmer' ? 'Farm location' : 'City'}</span><input required value={f.location} aria-invalid={!!fieldErrors.location} onChange={(e) => updateField('location', e.target.value)} />{fieldErrors.location && <small className="field-error">{fieldErrors.location}</small>}</label>
           </>}
           {mode === 'login' && <div className="login-links">
-            <button type="button" className="login-link-button" onClick={() => setM('Password recovery is not set up yet. Please contact your administrator.', 'ok')}>Forgot password?</button>
+            <button type="button" className="login-link-button" onClick={() => { setMode('forgot'); setM(''); setFieldErrors({}); }}>Forgot password?</button>
           </div>}
+          {mode === 'forgot' && <p className="muted">Enter your account email and we’ll send a 6-digit password reset code if it matches an account.</p>}
           <Msg m={m} />
-          <button className="btn" disabled={busy}>{busy ? (mode === 'login' ? 'Logging in…' : 'Creating…') : mode === 'login' ? 'Log in' : 'Create account'}</button>
-          {role !== 'admin' && <p className="alt-link">{mode === 'login' ? 'New here? ' : 'Already registered? '}<button type="button" className="inline-form-link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setM(''); setFieldErrors({}); }}>{mode === 'login' ? 'Create an account' : 'Log in'}</button></p>}
+          <button className="btn" disabled={busy}>{busy ? (mode === 'login' ? 'Logging in…' : mode === 'forgot' ? 'Sending reset code…' : 'Creating…') : mode === 'login' ? 'Log in' : mode === 'forgot' ? 'Send reset code' : 'Create account'}</button>
+          {mode === 'forgot' && <p className="alt-link"><button type="button" className="inline-form-link" onClick={() => { setMode('login'); setM(''); }}>Back to login</button></p>}
+          {mode !== 'forgot' && role !== 'admin' && <p className="alt-link">{mode === 'login' ? 'New here? ' : 'Already registered? '}<button type="button" className="inline-form-link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setM(''); setFieldErrors({}); }}>{mode === 'login' ? 'Create an account' : 'Log in'}</button></p>}
           <p className="login-home-link"><Link to="/">Back to homepage</Link></p>
-          <p className="login-admin-link">{role === 'admin'
+          {mode !== 'forgot' && <p className="login-admin-link">{role === 'admin'
             ? <button type="button" onClick={() => { setRole('farmer'); setQ({ role: 'farmer' }); }}>Farmer / Customer login</button>
             : <button type="button" onClick={() => { setRole('admin'); setQ({ role: 'admin' }); }}>Admin login</button>}
-          </p>
+          </p>}
         </form>
       </div>
     </section>
   );
+}
+
+export function ResetPassword() {
+  const [params] = useSearchParams();
+  const [email, setEmail] = useState(params.get('email') || '');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [complete, setComplete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [m, setM] = useMsg();
+  const submit = async (event) => {
+    event.preventDefault(); setM('');
+    if (password.length < 6) { setM('Password must be at least 6 characters.'); return; }
+    setBusy(true);
+    try {
+      const result = await api('/auth/reset-password', { method: 'POST', body: { email, code, password } });
+      setM(result.message, 'ok'); setComplete(true);
+    } catch (err) { setM(err.message); }
+    finally { setBusy(false); }
+  };
+  return <form className="panel narrow reset-password-page" onSubmit={submit}>
+    <p className="eyebrow">AgroMate account</p>
+    <h1>Reset password</h1>
+    {complete ? <p className="muted">Your password has been updated. You can log in with it now.</p> : <>
+      <p className="muted">Enter the 6-digit code sent to your email and choose a new password. The code expires in 10 minutes.</p>
+      <label className="field"><span>Email</span><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+      <label className="field"><span>Email reset code</span><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} /></label>
+      <label className="field"><span>New password (at least 6 characters)</span><input type="password" minLength={6} autoComplete="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+    </>}
+    <Msg m={m} />
+    {!complete && <button className="btn" disabled={busy}>{busy ? 'Resetting password…' : 'Reset password'}</button>}
+    <p className="alt-link"><Link to="/login">Back to login</Link></p>
+  </form>;
 }
 
 export function Register() {

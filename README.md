@@ -24,6 +24,7 @@ npm run install:all
 cd backend
 cp .env.example .env          # Windows: copy .env.example .env
 # edit .env: set JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, GEMINI_API_KEY, MONGO_URI
+# for email password resets, also set RESEND_API_KEY and RESEND_FROM_EMAIL
 cd ..
 ```
 
@@ -59,6 +60,7 @@ npm test
 - Crop recommendations use a scoring model over ideal ranges for 22 crops (N, P, K, temperature, humidity, pH, rainfall). The ranges are in `backend/crops.js`.
 - Disease detection sends the photo to Gemini (`GEMINI_MODEL`, default `gemini-2.5-flash`) from the server, so the key never reaches the browser. If Google retires that model name, set `GEMINI_MODEL` to a current one.
 - Passwords are hashed with bcrypt; sessions use 7-day JWTs.
+- Forgot password emails a 6-digit reset code that expires after 10 minutes and locks after 5 incorrect attempts. To enable delivery, configure a [Resend API key](https://resend.com/docs/api-reference/emails/send-email) and a sender address verified in Resend as `RESEND_API_KEY` and `RESEND_FROM_EMAIL`.
 
 ## Structure
 ```

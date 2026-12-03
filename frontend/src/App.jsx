@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, getToken, setToken } from './api.js';
-import { Home, Login, Marketplace } from './pages/Public.jsx';
+import { Home, Login, Marketplace, ResetPassword } from './pages/Public.jsx';
 import Farmer from './pages/Farmer.jsx';
 import Customer from './pages/Customer.jsx';
 import Admin from './pages/Admin.jsx';
@@ -18,7 +18,8 @@ function AuthProvider({ children }) {
   }, []);
   const login = (d) => { setToken(d.token); setUser(d.user); };
   const logout = () => { setToken(null); setUser(null); };
-  return <Ctx.Provider value={{ user, ready, login, logout }}>{children}</Ctx.Provider>;
+  const updateUser = (nextUser) => setUser(nextUser);
+  return <Ctx.Provider value={{ user, ready, login, logout, updateUser }}>{children}</Ctx.Provider>;
 }
 
 function Protected({ role, children }) {
@@ -85,6 +86,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/marketplace" element={<Marketplace />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/register" element={<Navigate to="/login?mode=register" replace />} />
             <Route path="/farmer" element={<Protected role="farmer"><Farmer /></Protected>} />
             <Route path="/customer" element={<Protected role="customer"><Customer /></Protected>} />
